@@ -1062,6 +1062,10 @@
             <input type="file" id="carro-fotos-input" style="display: none;" multiple accept="image/*" onchange="handlePhotoSelect(event, 'carro-foto-gallery')">
             <button class="btn btn-small" style="margin-top:8px" onclick="tirarFotoAgora('carro-fotos-input')">📸 Tirar foto do carro agora</button>
             <div class="photo-gallery" id="carro-foto-gallery"></div>
+            <h4 style="margin:20px 0 6px;font-size:15px">📲 Fotos guardadas do WhatsApp</h4>
+            <p style="font-size:12px;color:#7b8794;margin:0 0 8px">Tudo o que veio no grupo do carro (fotos, recibos, notas), guardado no depósito do sistema, com a data e o que foi escrito junto.</p>
+            <button class="btn btn-small" onclick="carregarFotosZap()">📂 Ver as fotos do WhatsApp</button>
+            <div id="carro-zap-fotos" style="margin-top:10px"></div>
         </div>
 
         <button class="btn" onclick="saveCarro()" style="margin-top: 20px;">💾 Salvar Carro</button>
@@ -2924,6 +2928,7 @@
     function openCarroModal(id = null) {
         editingId = id;
         editingType = 'carro';
+        { const zf = document.getElementById('carro-zap-fotos'); if (zf) zf.innerHTML = ''; }
         const modal = document.getElementById('carroModal');
         const c = id ? database.carros.find(x => x.id === id) : null;
 
@@ -6248,6 +6253,72 @@
             if (r.error) { console.warn('foto', nome, r.error.message); return {erro: r.error.message}; }
             return {nome: nome, path: caminho};
         } catch (e) { console.warn('foto', nome, e); return {erro: String(e && e.message || e)}; }
+    }
+
+    // ===== FOTOS DO WHATSAPP NA FICHA (20/12/2026) =====
+    // Ficam no depósito em <placa ou carro-ID>/whatsapp/. Um _legendas.json na mesma pasta
+    // diz a data e o texto do grupo que veio junto de cada foto.
+    let zapFotosLista = [];
+    async function carregarFotosZap() {
+        const el = document.getElementById('carro-zap-fotos');
+        const c = (database.carros || []).find(x => x.id === editingId);
+        if (!el) return;
+        if (!c) { el.innerHTML = '<p style="font-size:13px;color:#7b8794">Salve o carro primeiro.</p>'; return; }
+        if (!sb) { el.innerHTML = '<p style="font-size:13px;color:#c0392b">Sem ligação com o banco agora.</p>'; return; }
+        el.innerHTML = '<p style="font-size:13px;color:#7b8794">⏳ Buscando as fotos...</p>';
+        const pastaPlaca = String(c.placa || '').replace(/[^A-Za-z0-9-]/g, '');
+        const pastas = [...new Set([pastaPlaca, 'carro-' + c.id].filter(Boolean))];
+        let itens = [], legendas = {};
+        for (const p of pastas) {
+            const dir = p + '/whatsapp';
+            const r = await sb.storage.from(SB_FOTOS).list(dir, {limit: 1000, sortBy: {column: 'name', order: 'asc'}});
+            if (r.error || !r.data) continue;
+            r.data.forEach(f => {
+                if (!f.id) return;
+                if (f.name === '_legendas.json') { itens.push({leg: dir + '/' + f.name}); return; }
+                itens.push({path: dir + '/' + f.name, nome: f.name});
+            });
+        }
+        for (const l of itens.filter(i => i.leg)) {
+            try { const d = await sb.storage.from(SB_FOTOS).download(l.leg); if (d.data) Object.assign(legendas, JSON.parse(await d.data.text())); } catch (e) {}
+        }
+        itens = itens.filter(i => i.path);
+        if (!itens.length) { el.innerHTML = '<p style="font-size:13px;color:#7b8794">Nenhuma foto do WhatsApp guardada ainda para este carro.</p>'; return; }
+        const urls = {};
+        for (let i = 0; i < itens.length; i += 100) {
+            const r = await sb.storage.from(SB_FOTOS).createSignedUrls(itens.slice(i, i + 100).map(x => x.path), 3600);
+            (r.data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; });
+        }
+        zapFotosLista = itens.map(x => {
+            const lg = legendas[x.nome] || legendas[x.nome.replace(/\.jpg$/i, '')] || {};
+            const m = x.nome.match(/(\d{4})-(\d{2})-(\d{2})/);
+            return {...x, url: urls[x.path], dia: lg.dia || (m ? m[3] + '/' + m[2] + '/' + m[1] : ''), texto: lg.texto || '', pdf: /\.pdf$/i.test(x.nome)};
+        });
+        el.innerHTML = `<div style="font-size:13px;margin-bottom:6px"><b>${zapFotosLista.length}</b> arquivo(s) · clique para ampliar</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">${zapFotosLista.map((f, i) => `
+              <div style="border:1px solid #e6e9ee;border-radius:6px;overflow:hidden;background:#fff;cursor:zoom-in" onclick="verFotoZap(${i})" title="${escapaHtml(f.texto)}">
+                ${f.pdf ? '<div style="height:90px;display:flex;align-items:center;justify-content:center;font-size:30px">📄</div>'
+                        : `<img src="${f.url || ''}" loading="lazy" style="width:100%;height:90px;object-fit:cover;display:block">`}
+                <div style="font-size:11px;padding:3px 5px;color:#5a6b7a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapaHtml(f.dia)}${f.texto ? ' · ' + escapaHtml(f.texto) : ''}</div>
+              </div>`).join('')}</div>`;
+    }
+    function verFotoZap(i) {
+        const f = zapFotosLista[i];
+        if (!f || !f.url) return;
+        if (f.pdf) { window.open(f.url, '_blank'); return; }
+        let ov = document.getElementById('zap-lupa');
+        if (!ov) {
+            ov = document.createElement('div'); ov.id = 'zap-lupa';
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px';
+            document.body.appendChild(ov);
+        }
+        const nav = (d) => `event.stopPropagation();verFotoZap(${(i + d + zapFotosLista.length) % zapFotosLista.length})`;
+        ov.onclick = () => ov.remove();
+        ov.innerHTML = `<img src="${f.url}" style="max-width:92vw;max-height:76vh;object-fit:contain;border-radius:8px">
+            <div style="color:#fff;font-size:14px;text-align:center;max-width:90vw"><b>${escapaHtml(f.dia)}</b>${f.texto ? ' — ' + escapaHtml(f.texto) : ''}</div>
+            <div style="display:flex;gap:10px"><button class="btn btn-small" onclick="${nav(-1)}">◀ anterior</button>
+            <button class="btn btn-small" onclick="event.stopPropagation();window.open('${f.url}','_blank')">⬇ abrir</button>
+            <button class="btn btn-small" onclick="${nav(1)}">próxima ▶</button></div>`;
     }
 
     // Abre uma foto ja guardada (o deposito e privado, entao peco um endereco temporario)
