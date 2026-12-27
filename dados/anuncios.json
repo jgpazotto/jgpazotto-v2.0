@@ -1,51 +1,221 @@
 {
- "atualizado_em": "2026-09-07",
- "geradoEm": "2026-09-07",
- "veiculos": [
-  {
-   "id": "v-001",
-   "titulo": "Lincoln MKZ Hybrid 2014 — Texas",
-   "ano": 2014,
-   "km": 50350,
-   "cambio": "Automático",
-   "combustivel": "Híbrido",
-   "cor": "RED",
-   "local": "EUA",
-   "moeda": "USD",
-   "situacao": "disponivel",
-   "descricao": "Lincoln MKZ Hybrid 2014, vermelho, revisado e com pneus novos. Banco de couro, teto solar, start/stop e porta-malas elétrico. Seguro e documentação em dia. Disponível no Texas.",
-   "fotos": [
-    "imagens/anuncios/v-001-1.jpg",
-    "imagens/anuncios/v-001-2.jpg",
-    "imagens/anuncios/v-001-3.jpg",
-    "imagens/anuncios/v-001-4.jpg",
-    "imagens/anuncios/v-001-5.jpg",
-    "imagens/anuncios/v-001-6.jpg"
-   ]
-  }
- ],
- "carros": [
-  {
-   "id": "v-001",
-   "titulo": "Lincoln MKZ Hybrid 2014 — Texas",
-   "ano": 2014,
-   "km": 50350,
-   "cambio": "Automático",
-   "combustivel": "Híbrido",
-   "cor": "RED",
-   "local": "EUA",
-   "moeda": "USD",
-   "situacao": "disponivel",
-   "descricao": "Lincoln MKZ Hybrid 2014, vermelho, revisado e com pneus novos. Banco de couro, teto solar, start/stop e porta-malas elétrico. Seguro e documentação em dia. Disponível no Texas.",
-   "fotos": [
-    "imagens/anuncios/v-001-1.jpg",
-    "imagens/anuncios/v-001-2.jpg",
-    "imagens/anuncios/v-001-3.jpg",
-    "imagens/anuncios/v-001-4.jpg",
-    "imagens/anuncios/v-001-5.jpg",
-    "imagens/anuncios/v-001-6.jpg"
-   ]
-  }
- ],
- "imoveis": []
+  "atualizado_em": "2026-12-27",
+  "geradoEm": "2026-12-27",
+  "veiculos": [
+    {
+      "id": "v-002",
+      "titulo": "Toyota FJ Cruiser 2007 \"Smurf\" — Azul",
+      "ano": 2007,
+      "cambio": "Automático",
+      "cor": "Azul",
+      "combustivel": "Gasolina",
+      "milhagem": "Mais de 233.000 milhas",
+      "descricao": "Toyota FJ Cruiser 2007 azul, o nosso \"Smurf\": carro de uso do casal, cuidado de perto. Pneus off-road, rack de teto, faróis e lanternas em LED, bancos escuros e engate para reboque. O para-choque dianteiro original foi retirado, como aparece nas fotos. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-002-1.jpg",
+        "imagens/anuncios/v-002-2.jpg",
+        "imagens/anuncios/v-002-3.jpg",
+        "imagens/anuncios/v-002-4.jpg",
+        "imagens/anuncios/v-002-5.jpg",
+        "imagens/anuncios/v-002-6.jpg"
+      ]
+    },
+    {
+      "id": "v-003",
+      "titulo": "Chevrolet Corvette 1982 Cross-Fire — clássico",
+      "ano": 1982,
+      "cambio": "Automático de 4 marchas (700-R4)",
+      "cor": "Prata e vinho (Two-Tone)",
+      "motor": "V8 5.7L L83 Cross-Fire Injection",
+      "combustivel": "Gasolina premium",
+      "descricao": "Chevrolet Corvette 1982, o último ano da geração C3. Motor V8 5.7L Cross-Fire Injection e câmbio automático de 4 marchas. Pintura Two-Tone prata e vinho, interior todo vermelho. Carro clássico, com marcas do tempo. Algumas fotos são de quando compramos. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-003-1.jpg",
+        "imagens/anuncios/v-003-2.jpg",
+        "imagens/anuncios/v-003-3.jpg",
+        "imagens/anuncios/v-003-4.jpg",
+        "imagens/anuncios/v-003-5.jpg",
+        "imagens/anuncios/v-003-6.jpg"
+      ]
+    },
+    {
+      "id": "v-004",
+      "titulo": "Ram ProMaster 2500 2017 — teto alto",
+      "ano": 2017,
+      "cambio": "Automático",
+      "cor": "Branca",
+      "combustivel": "Gasolina",
+      "descricao": "Ram ProMaster Cargo Van 2500 2017, teto alto, entre-eixos de 136 polegadas. Câmera de ré, sensor de ré e de estacionamento, faróis e lanternas revisados. Óleo do motor e da transmissão trocados com cárter novo, bomba de combustível, correia e coxim novos. Boa para trabalho ou para virar motorhome. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-004-1.jpg",
+        "imagens/anuncios/v-004-2.jpg",
+        "imagens/anuncios/v-004-3.jpg",
+        "imagens/anuncios/v-004-4.jpg",
+        "imagens/anuncios/v-004-5.jpg",
+        "imagens/anuncios/v-004-6.jpg"
+      ]
+    },
+    {
+      "id": "v-005",
+      "titulo": "Ford F-150 XLT Lariat V8 — clássica",
+      "cambio": "Automático",
+      "cor": "Branca",
+      "motor": "V8",
+      "combustivel": "Gasolina",
+      "descricao": "Ford F-150 XLT Lariat V8 clássica, cabine estendida, que estamos recuperando peça por peça. Bancos novos, compressor do ar-condicionado novo, fechadura sem chave, lanternas, logos, frisos e puxadores trocados, óleo do motor e da transmissão trocados. Veio rodando de viagem até o Texas. A pintura tem marcas do tempo, como aparece nas fotos. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-005-1.jpg",
+        "imagens/anuncios/v-005-2.jpg",
+        "imagens/anuncios/v-005-3.jpg",
+        "imagens/anuncios/v-005-4.jpg",
+        "imagens/anuncios/v-005-5.jpg",
+        "imagens/anuncios/v-005-6.jpg"
+      ]
+    },
+    {
+      "id": "v-006",
+      "titulo": "Trailer Forest River EVO 2017",
+      "ano": 2017,
+      "modelo": "EVO T195RBXL",
+      "cor": "Branco e cinza",
+      "descricao": "Trailer Forest River EVO 2017, o nosso \"Ovo\". Quarto, cozinha e banheiro. Painel solar de 200W, bateria nova com caixa própria, luzes e freio refeitos, travas de roda, suporte articulado de TV, cortinas, amplificador de wi-fi e medidor de gás. As fotos são de quando compramos; as melhorias vieram depois. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-006-1.jpg",
+        "imagens/anuncios/v-006-2.jpg",
+        "imagens/anuncios/v-006-3.jpg",
+        "imagens/anuncios/v-006-4.jpg",
+        "imagens/anuncios/v-006-5.jpg",
+        "imagens/anuncios/v-006-6.jpg"
+      ]
+    }
+  ],
+  "carros": [
+    {
+      "id": "v-002",
+      "titulo": "Toyota FJ Cruiser 2007 \"Smurf\" — Azul",
+      "ano": 2007,
+      "cambio": "Automático",
+      "cor": "Azul",
+      "combustivel": "Gasolina",
+      "milhagem": "Mais de 233.000 milhas",
+      "descricao": "Toyota FJ Cruiser 2007 azul, o nosso \"Smurf\": carro de uso do casal, cuidado de perto. Pneus off-road, rack de teto, faróis e lanternas em LED, bancos escuros e engate para reboque. O para-choque dianteiro original foi retirado, como aparece nas fotos. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-002-1.jpg",
+        "imagens/anuncios/v-002-2.jpg",
+        "imagens/anuncios/v-002-3.jpg",
+        "imagens/anuncios/v-002-4.jpg",
+        "imagens/anuncios/v-002-5.jpg",
+        "imagens/anuncios/v-002-6.jpg"
+      ]
+    },
+    {
+      "id": "v-003",
+      "titulo": "Chevrolet Corvette 1982 Cross-Fire — clássico",
+      "ano": 1982,
+      "cambio": "Automático de 4 marchas (700-R4)",
+      "cor": "Prata e vinho (Two-Tone)",
+      "motor": "V8 5.7L L83 Cross-Fire Injection",
+      "combustivel": "Gasolina premium",
+      "descricao": "Chevrolet Corvette 1982, o último ano da geração C3. Motor V8 5.7L Cross-Fire Injection e câmbio automático de 4 marchas. Pintura Two-Tone prata e vinho, interior todo vermelho. Carro clássico, com marcas do tempo. Algumas fotos são de quando compramos. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-003-1.jpg",
+        "imagens/anuncios/v-003-2.jpg",
+        "imagens/anuncios/v-003-3.jpg",
+        "imagens/anuncios/v-003-4.jpg",
+        "imagens/anuncios/v-003-5.jpg",
+        "imagens/anuncios/v-003-6.jpg"
+      ]
+    },
+    {
+      "id": "v-004",
+      "titulo": "Ram ProMaster 2500 2017 — teto alto",
+      "ano": 2017,
+      "cambio": "Automático",
+      "cor": "Branca",
+      "combustivel": "Gasolina",
+      "descricao": "Ram ProMaster Cargo Van 2500 2017, teto alto, entre-eixos de 136 polegadas. Câmera de ré, sensor de ré e de estacionamento, faróis e lanternas revisados. Óleo do motor e da transmissão trocados com cárter novo, bomba de combustível, correia e coxim novos. Boa para trabalho ou para virar motorhome. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-004-1.jpg",
+        "imagens/anuncios/v-004-2.jpg",
+        "imagens/anuncios/v-004-3.jpg",
+        "imagens/anuncios/v-004-4.jpg",
+        "imagens/anuncios/v-004-5.jpg",
+        "imagens/anuncios/v-004-6.jpg"
+      ]
+    },
+    {
+      "id": "v-005",
+      "titulo": "Ford F-150 XLT Lariat V8 — clássica",
+      "cambio": "Automático",
+      "cor": "Branca",
+      "motor": "V8",
+      "combustivel": "Gasolina",
+      "descricao": "Ford F-150 XLT Lariat V8 clássica, cabine estendida, que estamos recuperando peça por peça. Bancos novos, compressor do ar-condicionado novo, fechadura sem chave, lanternas, logos, frisos e puxadores trocados, óleo do motor e da transmissão trocados. Veio rodando de viagem até o Texas. A pintura tem marcas do tempo, como aparece nas fotos. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-005-1.jpg",
+        "imagens/anuncios/v-005-2.jpg",
+        "imagens/anuncios/v-005-3.jpg",
+        "imagens/anuncios/v-005-4.jpg",
+        "imagens/anuncios/v-005-5.jpg",
+        "imagens/anuncios/v-005-6.jpg"
+      ]
+    },
+    {
+      "id": "v-006",
+      "titulo": "Trailer Forest River EVO 2017",
+      "ano": 2017,
+      "modelo": "EVO T195RBXL",
+      "cor": "Branco e cinza",
+      "descricao": "Trailer Forest River EVO 2017, o nosso \"Ovo\". Quarto, cozinha e banheiro. Painel solar de 200W, bateria nova com caixa própria, luzes e freio refeitos, travas de roda, suporte articulado de TV, cortinas, amplificador de wi-fi e medidor de gás. As fotos são de quando compramos; as melhorias vieram depois. Valor sob consulta.",
+      "moeda": "USD",
+      "local": "Texas, EUA",
+      "situacao": "disponivel",
+      "finalidade": "venda",
+      "fotos": [
+        "imagens/anuncios/v-006-1.jpg",
+        "imagens/anuncios/v-006-2.jpg",
+        "imagens/anuncios/v-006-3.jpg",
+        "imagens/anuncios/v-006-4.jpg",
+        "imagens/anuncios/v-006-5.jpg",
+        "imagens/anuncios/v-006-6.jpg"
+      ]
+    }
+  ],
+  "imoveis": []
 }
