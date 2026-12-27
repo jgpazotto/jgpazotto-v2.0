@@ -7535,10 +7535,10 @@
     }
 
     // ===== HOLDING =====
-    // database.holding = {empresa:{}, socios:[], administradores:[], imoveis:[], emprestimos:[], docs:[], pendencias:[]}
+    // database.holding = {empresa:{}, socios:[], administradores:[], imoveis:[], emprestimos:[], despesas:[], docs:[], pendencias:[]}
     // Arquivos ficam no depósito privado, pasta holding/.
     let hdForm = null;                 // {tipo:'emprestimo'|'pendencia'|'empresa', id}
-    const HD_CAMPOS = [['nome','Nome da empresa'],['cnpj','CNPJ'],['nire','NIRE (Junta Comercial)'],['abertura','Abertura'],
+    const HD_CAMPOS = [['nome','Nome da empresa'],['cnpj','CNPJ'],['nire','NIRE (Junta Comercial)'],['im','Inscrição municipal'],['abertura','Abertura'],
         ['situacao','Situação'],['porte','Porte'],['atividade','Atividade'],['endereco','Sede'],['capital','Capital social (R$)'],
         ['contador','Contador'],['contato','Contato do contador'],['pix','Chave Pix'],['banco','Banco']];
     const hdData = d => /^\d{4}-\d\d-\d\d$/.test(d || '') ? d.split('-').reverse().join('/') : (d || '');
@@ -7611,6 +7611,28 @@
         html += hdBox('💸 Empréstimos para a Holding', resumo + formE + linhas,
             pode && !formE ? `<button class="btn" onclick="hdAbrir('emprestimo')">➕ Novo empréstimo ou devolução</button>` : '');
 
+        // despesas
+        const desp = [...(h.despesas || [])].sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id);
+        let formD = '';
+        if (hdForm && hdForm.tipo === 'despesa') {
+            const e = desp.find(x => x.id === hdForm.id) || {data: hdHoje(), quem: 'Holding'};
+            formD = `<div style="background:#f8f9fb;border-radius:8px;padding:14px;margin:12px 0">
+                <div class="form-group" style="margin-bottom:10px"><label>O que foi</label><input id="hd-g-desc" value="${escapaHtml(e.desc)}"></div>
+                <div class="form-group" style="margin-bottom:10px"><label>Data</label><input type="date" id="hd-g-data" value="${escapaHtml(e.data)}"></div>
+                <div class="form-group" style="margin-bottom:10px"><label>Valor (R$)</label><input type="number" step="0.01" min="0" id="hd-g-valor" value="${escapaHtml(e.valor)}"></div>
+                <div class="form-group" style="margin-bottom:10px"><label>Quem pagou</label><input id="hd-g-quem" value="${escapaHtml(e.quem)}"></div>
+                <div class="form-group" style="margin-bottom:10px"><label>Comprovante ${e.doc ? '(já tem um; escolha outro para trocar)' : ''}</label><input type="file" id="hd-g-arq" accept="image/*,.pdf"></div>
+                <button class="btn" onclick="hdSalvarDespesa()">💾 Salvar</button> <button class="btn btn-view" onclick="hdAbrir(null)">Cancelar</button></div>`;
+        }
+        const totD = desp.reduce((a, e) => a + (Number(e.valor) || 0), 0);
+        html += hdBox('🧾 Despesas da Holding', (desp.length ? `<p style="margin:0 0 6px">Total lançado: <b>${fmtM(totD)}</b></p>` : '') + formD +
+            (desp.map(e => hdLinha(`<b>${hdData(e.data)}</b> · ${escapaHtml(e.desc)}${hdPeq(e.quem ? 'Pago por ' + e.quem : '')}`,
+                `<b>${fmtM(e.valor)}</b>
+                 ${e.doc ? `<button class="btn btn-view btn-small" onclick="hdVer('${escapaHtml(e.doc)}')">📎 ver</button>` : ''}
+                 ${pode ? `<button class="btn btn-edit btn-small" onclick="hdAbrir('despesa',${e.id})">✏️</button>
+                 <button class="btn btn-danger btn-small" onclick="hdApagar('despesas',${e.id})">🗑️</button>` : ''}`)).join('') || '<p style="color:#66727f">Nenhuma despesa lançada.</p>'),
+            pode && !formD ? `<button class="btn" onclick="hdAbrir('despesa')">➕ Nova despesa</button>` : '');
+
         // imóveis da holding, com a situação viva da aba Imóveis
         html += hdBox('🏠 Imóveis da Holding', (h.imoveis || []).map(i => {
             const im = (database.imoveis || []).find(x => x.id === i.imovelId);
@@ -7659,6 +7681,18 @@
         const h = database.holding; h.emprestimos = h.emprestimos || [];
         const e = id && h.emprestimos.find(x => x.id === id);
         if (e) Object.assign(e, novo); else h.emprestimos.push(Object.assign({id: Date.now()}, novo));
+        hdSalvar();
+    }
+    async function hdSalvarDespesa() {
+        if (!podeEditar('holding')) return;
+        const v = id => document.getElementById(id).value.trim();
+        const novo = {desc: v('hd-g-desc'), data: v('hd-g-data'), valor: Number(v('hd-g-valor')) || 0, quem: v('hd-g-quem')};
+        if (!novo.desc || !novo.data || novo.valor <= 0) return alert('Preencha o que foi, a data e o valor.');
+        const id = hdForm && hdForm.id, arq = document.getElementById('hd-g-arq').files[0];
+        if (arq) { novo.doc = await hdSubir(arq); if (!novo.doc) return; }
+        const h = database.holding; h.despesas = h.despesas || [];
+        const e = id && h.despesas.find(x => x.id === id);
+        if (e) Object.assign(e, novo); else h.despesas.push(Object.assign({id: Date.now()}, novo));
         hdSalvar();
     }
     async function hdSubirDoc() {
