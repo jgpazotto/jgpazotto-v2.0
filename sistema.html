@@ -494,6 +494,7 @@
                     </div>
                     <div class="filtro-bar" id="vd-filtros"></div>
                     <input type="search" id="vd-busca" class="vd-busca" placeholder="🔍 Buscar pelo nome do comprador, placa ou modelo..." onkeyup="displayVendas()">
+                    <button class="btn btn-primary" style="margin-bottom:12px" onclick="exMostrar(exDaLista(vdListaNaTela))">🖨️ Imprimir / planilha desta lista</button>
                     <div id="vd-lista"></div>
                 </div>
             </div>
@@ -3667,6 +3668,7 @@
                 <h5>👤 <input value="${(k.cliente||'').replace(/"/g,'&quot;')}" onchange="cCarnes[${ki}].cliente=this.value" style="border:none;background:transparent;font-size:16px;font-weight:bold;color:var(--primary);width:35%">
                     📞 <input value="${(k.telefone||'').replace(/"/g,'&quot;')}" placeholder="telefone" onchange="cCarnes[${ki}].telefone=this.value" style="border:none;background:transparent;width:25%">
                     <button class="del" style="float:right" onclick="cCarnes.splice(${ki},1);renderCarnes()">✕ ficha</button></h5>
+                <button class="btn btn-primary btn-small" style="margin-bottom:8px" onclick="exModal(${ki})">🖨️ Imprimir / planilha / enviar</button>
                 <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:6px;cursor:pointer">
                     <input type="checkbox" ${k.encerrado ? 'checked' : ''} onchange="encerrarCarne(${ki}, this.checked)">
                     Carnê encerrado — parar de cobrar
@@ -4522,6 +4524,7 @@
                 quitado: total > 0 && falta <= 0};
     }
 
+    let vdListaNaTela = [];
     function displayVendas() {
         const el = document.getElementById('vd-lista');
         if (!el) return;
@@ -4571,6 +4574,7 @@
         });
         if (busca) lista = lista.filter(v => (v.nome + ' ' + v.carro).toLowerCase().indexOf(busca) >= 0);
         lista.sort((a, b) => (b.r.pior - a.r.pior) || (b.r.falta - a.r.falta));
+        vdListaNaTela = lista;
 
         if (!lista.length) {
             el.innerHTML = `<div style="text-align:center;padding:44px;color:#7b8794">
@@ -4611,10 +4615,135 @@
                 </div>
                 <div class="vd-rodape">
                     <button class="btn btn-small" onclick="abrirVendaCarro(${v.c.id})">📖 Abrir o carnê completo</button>
+                    <button class="btn btn-small" onclick="exVenda(${v.c.id},${v.ki})">🖨️ Imprimir / planilha</button>
                     ${zap}
                 </div>
             </div>`;
         }).join('');
+    }
+
+    // ===== 🖨️ PLANILHA E IMPRESSÃO DO CARNÊ (pedido dela em 28/12/26) =====
+    // Nada aqui grava no banco. As anotações internas (obs) NUNCA saem no papel do cliente.
+    // "Em aberto" = soma das parcelas ainda não pagas (respeita desconto e abatimento já lançados).
+    const EX_TXT = {
+        pt: {tit: 'Extrato do carnê', cli: 'Cliente', car: 'Carro', em: 'Emitido em', n: 'Nº', venc: 'Vencimento', val: 'Valor', pg: 'Pago', dt: 'Data do pagamento', ju: 'Juros', sit: 'Situação', ok: 'Pago', ab: 'Em aberto', at: 'Atrasada', tp: 'Total pago', ta: 'Parcelas em aberto', tj: 'Juros por atraso', ent: 'Entrada', dsc: 'Desconto'},
+        en: {tit: 'Payment statement', cli: 'Customer', car: 'Vehicle', em: 'Issued on', n: 'No.', venc: 'Due date', val: 'Amount', pg: 'Paid', dt: 'Payment date', ju: 'Late fee', sit: 'Status', ok: 'Paid', ab: 'Open', at: 'Past due', tp: 'Total paid', ta: 'Open installments', tj: 'Late fees', ent: 'Down payment', dsc: 'Discount'},
+        es: {tit: 'Estado de cuenta', cli: 'Cliente', car: 'Auto', em: 'Emitido el', n: 'N.º', venc: 'Vencimiento', val: 'Valor', pg: 'Pagado', dt: 'Fecha de pago', ju: 'Recargo', sit: 'Estado', ok: 'Pagado', ab: 'Pendiente', at: 'Atrasada', tp: 'Total pagado', ta: 'Cuotas pendientes', tj: 'Recargos por atraso', ent: 'Entrada', dsc: 'Descuento'}
+    };
+    const exEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[m]));
+    let exAtual = null;   // {titulo, sub, cab, linhas, totais, arquivo, tel, idi}
+
+    function exDoCarne(k, carro, comJuros) {
+        const idi = EX_TXT[k.idioma] ? k.idioma : 'pt', T = EX_TXT[idi];
+        let pago = 0, aberto = 0, juros = 0, nAb = 0;
+        const linhas = (k.parcelas || []).map(p => {
+            const v = Number(p.valor) || 0, g = Number(p.pago) || 0;
+            const entrada = String(p.n) === '0' || /entrada/i.test(p.venc || '');
+            const mu = g > 0 ? 0 : multaDe(p, k);
+            pago += g;
+            if (!(g > 0) && v > 0) { aberto += v; juros += mu; nAb++; }
+            const sit = g > 0 ? T.ok : (!v ? T.dsc : (!semAno(p.venc) && diasAtraso(p.venc) > 0 ? T.at : T.ab));
+            const l = [entrada ? T.ent : (p.n || ''), entrada && /entrada/i.test(p.venc || '') ? '' : (dataNoIdioma(p.venc || '', idi) || ''), v, g || '', dataNoIdioma(p.dtpg || '', idi) || ''];
+            if (comJuros) l.push(mu || '');
+            l.push(sit);
+            return l;
+        });
+        const cab = [T.n, T.venc, T.val, T.pg, T.dt].concat(comJuros ? [T.ju] : [], [T.sit]);
+        const totais = [[T.tp, pago], [T.ta + ' (' + nAb + ')', aberto]];
+        if (comJuros && juros) totais.push([T.tj, juros]);
+        const nome = (k.cliente || '').trim();
+        return {titulo: T.tit, sub: [[T.cli, nome], [T.car, carro]], em: T.em, cab, linhas, totais, idi,
+                dinheiro: comJuros ? [2, 3, 5] : [2, 3], tel: k.telefone || '',
+                arquivo: 'carne-' + semAcento(nome).toLowerCase().replace(/[^a-z0-9]+/g, '-')};
+    }
+    function exDaLista(lista) {
+        let tt = 0, tp = 0, ta = 0;
+        const linhas = lista.map(v => {
+            const ab = (v.k.parcelas || []).filter(p => !(Number(p.pago) > 0) && Number(p.valor) > 0);
+            const pg = (v.k.parcelas || []).reduce((s, p) => s + (Number(p.pago) || 0), 0);
+            const falta = v.k.encerrado ? 0 : ab.reduce((s, p) => s + Number(p.valor), 0);
+            tt += v.r.total; tp += pg; ta += falta;
+            return [v.nome, v.k.telefone || '', v.carro, v.r.total, pg, v.k.encerrado ? 0 : ab.length, falta,
+                    v.k.encerrado ? 'Encerrado' : (v.r.atrasadas ? v.r.atrasadas + ' atrasada(s)' : (ab.length ? 'Em dia' : 'Quitado')),
+                    v.r.prox && ab.length && !v.k.encerrado ? v.r.prox.txt : ''];
+        });
+        return {titulo: 'Vendas no carnê', sub: [['Lista', (VD_FILTROS.find(f => f[0] === filtroVendas) || ['', ''])[1]]], em: 'Emitido em', idi: 'pt',
+                cab: ['Cliente', 'Telefone', 'Carro', 'Venda', 'Já pagou', 'Parcelas abertas', 'Em aberto', 'Situação', 'Próxima'],
+                linhas, dinheiro: [3, 4, 6], totais: [['Total das vendas', tt], ['Já pagaram', tp], ['Em aberto', ta]], tel: '', lista: true, arquivo: 'vendas-carne'};
+    }
+    function exHtml(d) {
+        const hoje = new Date().toLocaleDateString(d.idi === 'en' ? 'en-US' : (d.idi === 'es' ? 'es' : 'pt-BR'));
+        const din = i => d.dinheiro.indexOf(i) >= 0;
+        return `<!DOCTYPE html><html lang="${d.idi}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${exEsc(d.arquivo)}</title><style>
+            @page{size:letter ${d.lista ? 'landscape' : 'portrait'};margin:12mm} body{font:13px Arial,sans-serif;color:#1d2b38;margin:18px}
+            header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #d4af37;padding-bottom:8px;margin-bottom:10px}
+            h1{font-size:20px;margin:0} header b{font-size:16px;color:#1e3a52} p{margin:3px 0}
+            table{width:100%;border-collapse:collapse;margin-top:10px} th{background:#1e3a52;color:#fff;text-align:left;padding:5px 6px;font-size:12px}
+            td{padding:4px 6px;border-bottom:1px solid #ddd} .d{text-align:right;white-space:nowrap} tr{break-inside:avoid} thead{display:table-header-group}
+            .tot{margin-top:12px;margin-left:auto;width:auto;min-width:290px;break-inside:avoid} .tot td{font-size:14px;font-weight:bold}
+            *{-webkit-print-color-adjust:exact;print-color-adjust:exact} @media print{body{margin:0}}</style></head><body>
+            <header><div><b>JG Pazotto</b><h1>${exEsc(d.titulo)}</h1></div><div>${exEsc(d.em)} ${hoje}</div></header>
+            ${d.sub.map(s => `<p>${exEsc(s[0])}: <b>${exEsc(s[1])}</b></p>`).join('')}
+            <table><thead><tr>${d.cab.map((c, i) => `<th class="${din(i) ? 'd' : ''}">${exEsc(c)}</th>`).join('')}</tr></thead>
+            <tbody>${d.linhas.map(l => `<tr>${l.map((v, i) => `<td class="${din(i) ? 'd' : ''}">${din(i) ? (v === '' ? '—' : fmt(v)) : exEsc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+            <table class="tot">${d.totais.map(t => `<tr><td>${exEsc(t[0])}</td><td class="d">${fmt(t[1])}</td></tr>`).join('')}</table></body></html>`;
+    }
+    function exMostrar(d) {
+        exAtual = d;
+        let m = document.getElementById('extratoModal');
+        if (!m) {
+            m = document.createElement('div'); m.id = 'extratoModal'; m.className = 'modal'; m.style.zIndex = 3000;
+            document.body.appendChild(m);
+        }
+        m.innerHTML = `<div class="modal-content" style="max-width:min(900px,calc(100vw - 24px));padding:18px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+                <button class="btn btn-primary" onclick="exImprimir()">🖨️ Imprimir / salvar PDF</button>
+                <button class="btn btn-primary" onclick="exPlanilha()">📥 Baixar planilha</button>
+                ${d.lista ? '' : `<button class="btn btn-primary" onclick="exZap()">💬 Resumo no WhatsApp</button>
+                <label style="font-size:13px;display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" ${d.comJuros ? 'checked' : ''} onchange="exMostrar(exRefaz(this.checked))"> mostrar juros</label>`}
+                <button class="modal-close" style="margin-left:auto" onclick="document.getElementById('extratoModal').classList.remove('active')">✕ Fechar</button>
+            </div>
+            <iframe id="extratoFolha" title="Prévia" style="width:100%;height:65vh;border:1px solid #ccc;border-radius:6px;background:#fff"></iframe></div>`;
+        m.classList.add('active');
+        document.getElementById('extratoFolha').srcdoc = exHtml(d);
+    }
+    let exRefaz = null;
+    function exAbrirCarne(k, carro) {
+        exRefaz = j => Object.assign(exDoCarne(k, carro, j), {comJuros: j});
+        exMostrar(exRefaz(false));
+    }
+    function exNomeCarro(c) { return `${c.marca || ''} ${c.modelo || ''} ${c.cor || ''} ${c.placa ? '· ' + c.placa : ''}`.replace(/\s+/g, ' ').trim(); }
+    function exVenda(id, ki) { const c = database.carros.find(x => x.id === id); if (c) exAbrirCarne(c.carnes[ki], exNomeCarro(c)); }
+    function exModal(ki) {
+        const v = n => document.getElementById('carro-' + n)?.value || '';
+        exAbrirCarne(cCarnes[ki], exNomeCarro({marca: v('marca'), cor: v('cor'), placa: v('placa')}));
+    }
+    function exImprimir() {
+        const w = document.getElementById('extratoFolha').contentWindow, t = document.title;
+        document.title = exAtual.arquivo;            // vira o nome do PDF
+        w.focus(); w.print();
+        setTimeout(() => { document.title = t; }, 1500);
+    }
+    function exPlanilha() {
+        const d = exAtual, virgula = (1.1).toLocaleString().indexOf(',') >= 0, sep = virgula ? ';' : ',';
+        const cel = v => {
+            if (typeof v === 'number') return Number.isInteger(v) ? String(v) : (virgula ? v.toFixed(2).replace('.', ',') : v.toFixed(2));
+            const t = String(v == null ? '' : v);
+            return '"' + (/^[=+@-]/.test(t) ? ' ' : '') + t.replace(/"/g, '""') + '"';
+        };
+        const tudo = [[d.titulo]].concat(d.sub, [[]], [d.cab], d.linhas, [[]], d.totais);
+        const blob = new Blob(['\ufeff' + tudo.map(l => l.map(cel).join(sep)).join('\r\n')], {type: 'text/csv;charset=utf-8'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = d.arquivo + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    }
+    // Só ABRE o WhatsApp com o texto pronto. Quem aperta enviar é ela.
+    function exZap() {
+        const d = exAtual, tel = String(d.tel).replace(/[^0-9]/g, '');
+        const txt = '*JG Pazotto — ' + d.titulo + '*\n' + d.sub.map(s => s[0] + ': ' + s[1]).join('\n') + '\n\n' + d.totais.map(t => t[0] + ': ' + fmt(t[1])).join('\n');
+        window.open('https://wa.me/' + (tel ? (tel.length > 10 ? tel : '1' + tel) : '') + '?text=' + encodeURIComponent(txt), '_blank');
     }
 
     // Abre a ficha do carro ja na aba Venda / Carne.
