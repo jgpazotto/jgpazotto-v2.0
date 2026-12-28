@@ -396,7 +396,7 @@
                     <h3>👥 Clientes</h3>
                     <div id="cli-aniversarios"></div>
                     <button class="btn" onclick="openClienteModal()">➕ Novo Cliente</button>
-                    <input type="search" id="searchClientes" placeholder="🔍 Buscar por nome, documento ou placa..." onkeyup="filterTable('tableClientes', 0)">
+                    <input type="search" id="searchClientes" placeholder="🔍 Buscar por nome, documento ou placa..." onkeyup="filterTable('tableClientes', 0, 2, 4)">
                     <table id="tableClientes">
                         <thead><tr><th>Nome</th><th>🎂 Aniversário</th><th>Carros</th><th>Deve</th><th>Telefone</th><th>Ações</th></tr></thead>
                         <tbody></tbody>
@@ -2536,7 +2536,11 @@
                 });
             });
             const dono = (c.carnes && c.carnes[0] && c.carnes[0].cliente) || c.clienteAtual;
-            if (chaveNome(dono) === k) (c.debitos || []).forEach(d => { if (!d.pago) total += Number(d.valor) || 0; });
+            // igual à Cobrança: quem deve é quem estava com o carro naquele dia, não quem comprou depois
+            (c.debitos || []).forEach(d => {
+                if (d.pago) return;
+                if (chaveNome(d.cliente || (clienteNaData(c, d.iso) || {}).nome || dono) === k) total += Number(d.valor) || 0;
+            });
         });
         return total;
     }
@@ -7512,17 +7516,13 @@
         });
     }
 
-    function filterTable(tableId, columnIndex) {
-        const input = event.target.value.toUpperCase();
-        const table = document.getElementById(tableId);
-        const rows = table.querySelectorAll('tbody tr');
-        rows.forEach(row => {
-            const cell = row.cells[columnIndex];
-            if (cell.textContent.toUpperCase().includes(input)) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
+    // Busca sem ligar para acento nem maiúscula ("romu" acha "Rômulo")
+    const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+    function filterTable(tableId, ...colunas) {
+        const input = semAcento(event.target.value);
+        document.getElementById(tableId).querySelectorAll('tbody tr').forEach(row => {
+            const texto = colunas.map(n => row.cells[n] ? row.cells[n].textContent : '').join(' ');
+            row.style.display = semAcento(texto).includes(input) ? '' : 'none';
         });
     }
 
