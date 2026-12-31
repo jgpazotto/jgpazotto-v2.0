@@ -4705,7 +4705,7 @@
             </div>
             <iframe id="extratoFolha" title="Prévia" style="width:100%;height:65vh;border:1px solid #ccc;border-radius:6px;background:#fff"></iframe></div>`;
         m.classList.add('active');
-        document.getElementById('extratoFolha').srcdoc = exHtml(d);
+        document.getElementById('extratoFolha').srcdoc = d.html || exHtml(d);
     }
     let exRefaz = null;
     function exAbrirCarne(k, carro) {
@@ -7697,6 +7697,8 @@
         let html = `<div class="kpi-row">${kpi('Capital social', fmtM(emp.capital))}${kpi('Empréstimos em aberto', fmtM(aberto))}
             ${kpi('Imóveis', (h.imoveis || []).length)}${kpi('A resolver', pend)}</div>`;
 
+        html += hdBoxMes(h, pode);
+
         // empresa
         const corpoEmp = hdForm && hdForm.tipo === 'empresa'
             ? HD_CAMPOS.map(([k, n]) => `<div class="form-group" style="margin-bottom:10px"><label>${n}</label><input id="hd-${k}" value="${escapaHtml(emp[k])}"></div>`).join('') +
@@ -7756,12 +7758,13 @@
                 <div class="form-group" style="margin-bottom:10px"><label>Data</label><input type="date" id="hd-g-data" value="${escapaHtml(e.data)}"></div>
                 <div class="form-group" style="margin-bottom:10px"><label>Valor (R$)</label><input type="number" step="0.01" min="0" id="hd-g-valor" value="${escapaHtml(e.valor)}"></div>
                 <div class="form-group" style="margin-bottom:10px"><label>Quem pagou</label><input id="hd-g-quem" value="${escapaHtml(e.quem)}"></div>
+                <div class="form-group" style="margin-bottom:10px"><label>Tipo (vai no relatório do contador)</label><select id="hd-g-cat">${HD_CATS.map(c => `<option ${c === (e.cat || 'Outros') ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
                 <div class="form-group" style="margin-bottom:10px"><label>Comprovante ${e.doc ? '(já tem um; escolha outro para trocar)' : ''}</label><input type="file" id="hd-g-arq" accept="image/*,.pdf"></div>
                 <button class="btn" onclick="hdSalvarDespesa()">💾 Salvar</button> <button class="btn btn-view" onclick="hdAbrir(null)">Cancelar</button></div>`;
         }
         const totD = desp.reduce((a, e) => a + (Number(e.valor) || 0), 0);
         html += hdBox('🧾 Despesas da Holding', (desp.length ? `<p style="margin:0 0 6px">Total lançado: <b>${fmtM(totD)}</b></p>` : '') + formD +
-            (desp.map(e => hdLinha(`<b>${hdData(e.data)}</b> · ${escapaHtml(e.desc)}${hdPeq(e.quem ? 'Pago por ' + e.quem : '')}`,
+            (desp.map(e => hdLinha(`<b>${hdData(e.data)}</b> · ${escapaHtml(e.desc)}${hdPeq([e.quem ? 'Pago por ' + e.quem : '', e.cat].filter(Boolean).join(' · '))}`,
                 `<b>${fmtM(e.valor)}</b>
                  ${e.doc ? `<button class="btn btn-view btn-small" onclick="hdVer('${escapaHtml(e.doc)}')">📎 ver</button>` : ''}
                  ${pode ? `<button class="btn btn-edit btn-small" onclick="hdAbrir('despesa',${e.id})">✏️</button>
@@ -7790,6 +7793,123 @@
                 pode ? `<button class="btn btn-danger btn-small" onclick="hdApagar('pendencias',${p.id})">🗑️</button>` : '')).join(''),
             pode ? `<div class="form-group" style="margin-bottom:10px"><input id="hd-p-texto" placeholder="Escreva o que falta resolver"></div><button class="btn btn-small" onclick="hdNovaPendencia()">➕ Anotar</button>` : '');
         el.innerHTML = html;
+    }
+
+    // ===== HOLDING: MÊS A MÊS E RELATÓRIO DO CONTADOR (pedido dela em 31/12/26) =====
+    // holding.entradas  = [{id, data, desc, valor}]             aluguel e outras entradas (empréstimo fica em emprestimos)
+    // holding.fixos     = [{id, dia, desc, valor, cat | caixinha}]   o que sai todo mês
+    // holding.guardados = [{id, data, caixinha, valor}]         negativo = tirou da caixinha
+    // holding.caixinhas = [{nome, saldo, em, obs}]              saldo visto no banco
+    // holding.fechamentos = {'2026-12': {saldo, inicial, rendimento, obs:[]}}
+    const HD_CATS = ['Construtora (aptos)', 'Contador', 'Impostos e taxas', 'Apartamentos da Holding', 'Sítio e terreno', 'Família e presentes', 'Outros'];
+    const HD_MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+    let hdMes = '';
+    const hdNoMes = (l, m) => (l || []).filter(x => (x.data || '').slice(0, 7) === m).sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
+    const hdSoma = l => l.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+    const hdNomeMes = m => HD_MESES[Number(m.slice(5, 7)) - 1] + ' de ' + m.slice(0, 4);
+    const hdDaConta = e => /^holding/i.test(e.quem || '');
+    function hdTrocarMes(m) { if (/^\d{4}-\d\d$/.test(m)) { hdMes = m; displayHolding(); } }
+    function hdFeito(h, f) {
+        return f.caixinha ? hdNoMes(h.guardados, hdMes).some(g => g.caixinha === f.caixinha && Number(g.valor) > 0)
+                          : hdNoMes(h.despesas, hdMes).some(d => d.fixo === f.id);
+    }
+    function hdBoxMes(h, pode) {
+        if (!hdMes) hdMes = hdHoje().slice(0, 7);
+        const ent = hdNoMes(h.entradas, hdMes), fixos = [...(h.fixos || [])].sort((a, b) => (a.dia || 99) - (b.dia || 99));
+        let html = hdBox('📊 Relatório do contador',
+            `<div class="form-group" style="margin-bottom:10px;max-width:260px"><label>Mês</label><input type="month" id="hd-mes" value="${hdMes}" onchange="hdTrocarMes(this.value)"></div>
+             ${hdLinha('Entrou de aluguel e outros', `<b class="val-pos">${fmtM(hdSoma(ent))}</b>`)}
+             ${hdLinha('Entrou de empréstimo dos sócios e do Ge', `<b class="val-pos">${fmtM(hdNoMes(h.emprestimos, hdMes).reduce((a, e) => a + hdSinal(e) * Number(e.valor || 0), 0))}</b>`)}
+             ${hdLinha('Saiu da conta da Holding', `<b class="val-neg">${fmtM(hdSoma(hdNoMes(h.despesas, hdMes).filter(hdDaConta)))}</b>`)}
+             ${hdLinha('Foi para as caixinhas', `<b>${fmtM(hdSoma(hdNoMes(h.guardados, hdMes)))}</b>`)}`,
+            `<button class="btn" onclick="hdRelatorio()">📄 Gerar relatório de ${hdNomeMes(hdMes)}</button>`);
+
+        if (fixos.length) html += hdBox('📅 Todo mês (' + hdNomeMes(hdMes) + ')', fixos.map(f => {
+            const ok = hdFeito(h, f);
+            return hdLinha(`<b>${escapaHtml(f.desc)}</b>${hdPeq(f.dia ? 'todo dia ' + f.dia : 'uma vez por mês')}`,
+                `<b>${fmtM(f.valor)}</b>` + (ok ? '<span class="badge badge-success">✓ lançado</span>'
+                    : (pode ? `<button class="btn btn-small" onclick="hdLancarFixo(${f.id})">✅ Já paguei</button>` : '<span>falta lançar</span>')));
+        }).join('') + `<p style="margin:10px 0 0">Total por mês: <b>${fmtM(hdSoma(fixos))}</b></p>`);
+
+        let formR = '';
+        if (hdForm && hdForm.tipo === 'entrada') {
+            const e = (h.entradas || []).find(x => x.id === hdForm.id) || {data: hdHoje()};
+            formR = `<div style="background:#f8f9fb;border-radius:8px;padding:14px;margin:12px 0">
+                <div class="form-group" style="margin-bottom:10px"><label>O que foi</label><input id="hd-r-desc" placeholder="Ex.: Aluguel Ap Nena" value="${escapaHtml(e.desc)}"></div>
+                <div class="form-group" style="margin-bottom:10px"><label>Data</label><input type="date" id="hd-r-data" value="${escapaHtml(e.data)}"></div>
+                <div class="form-group" style="margin-bottom:10px"><label>Valor (R$)</label><input type="number" step="0.01" min="0" id="hd-r-valor" value="${escapaHtml(e.valor)}"></div>
+                <button class="btn" onclick="hdSalvarEntrada()">💾 Salvar</button> <button class="btn btn-view" onclick="hdAbrir(null)">Cancelar</button></div>`;
+        }
+        html += hdBox('💰 Aluguéis e outras entradas (' + hdNomeMes(hdMes) + ')', formR + (ent.map(e => hdLinha(`<b>${hdData(e.data)}</b> · ${escapaHtml(e.desc)}`,
+                `<b class="val-pos">${fmtM(e.valor)}</b>${pode ? `<button class="btn btn-edit btn-small" onclick="hdAbrir('entrada',${e.id})">✏️</button>
+                 <button class="btn btn-danger btn-small" onclick="hdApagar('entradas',${e.id})">🗑️</button>` : ''}`)).join('') || '<p style="color:#66727f">Nenhuma entrada neste mês.</p>'),
+            pode && !formR ? `<button class="btn" onclick="hdAbrir('entrada')">➕ Nova entrada</button>` : '');
+
+        if ((h.caixinhas || []).length) html += hdBox('🐷 Caixinhas', h.caixinhas.map(c => hdLinha(`<b>${escapaHtml(c.nome)}</b>${hdPeq(['saldo visto em ' + hdData(c.em), c.obs].filter(Boolean).join(' · '))}`,
+            `<b>${fmtM(c.saldo)}</b>`)).join('') + `<p style="margin:10px 0 0">Total guardado: <b>${fmtM(h.caixinhas.reduce((a, c) => a + Number(c.saldo || 0), 0))}</b></p>`);
+        return html;
+    }
+    function hdSalvarEntrada() {
+        if (!podeEditar('holding')) return;
+        const v = id => document.getElementById(id).value.trim();
+        const novo = {desc: v('hd-r-desc'), data: v('hd-r-data'), valor: Number(v('hd-r-valor')) || 0};
+        if (!novo.desc || !novo.data || novo.valor <= 0) return alert('Preencha o que foi, a data e o valor.');
+        const h = database.holding; h.entradas = h.entradas || [];
+        const e = hdForm && hdForm.id && h.entradas.find(x => x.id === hdForm.id);
+        if (e) Object.assign(e, novo); else h.entradas.push(Object.assign({id: Date.now()}, novo));
+        hdMes = novo.data.slice(0, 7);
+        hdSalvar();
+    }
+    // Marca no mês escolhido, no dia combinado. A data dá para corrigir no ✏️ da despesa.
+    function hdLancarFixo(id) {
+        const h = database.holding, f = (h.fixos || []).find(x => x.id === id);
+        if (!f || !podeEditar('holding') || hdFeito(h, f)) return;
+        const hoje = hdHoje(), ultimo = new Date(Number(hdMes.slice(0, 4)), Number(hdMes.slice(5, 7)), 0).getDate();
+        const data = f.dia ? hdMes + '-' + String(Math.min(f.dia, ultimo)).padStart(2, '0') : (hoje.slice(0, 7) === hdMes ? hoje : hdMes + '-' + ultimo);
+        if (!confirm('Lançar ' + f.desc + ', ' + fmtM(f.valor) + ', em ' + hdData(data) + '?')) return;
+        if (f.caixinha) (h.guardados = h.guardados || []).push({id: Date.now(), data, caixinha: f.caixinha, valor: f.valor});
+        else (h.despesas = h.despesas || []).push({id: Date.now(), data, desc: f.desc, valor: f.valor, quem: 'Holding (Nubank)', cat: f.cat || 'Outros', fixo: f.id});
+        hdSalvar();
+    }
+
+    function hdRelatorio() {
+        const h = database.holding, m = hdMes, emp = h.empresa, f = (h.fechamentos || {})[m] || {};
+        const ent = hdNoMes(h.entradas, m), empr = hdNoMes(h.emprestimos, m), desp = hdNoMes(h.despesas, m), guar = hdNoMes(h.guardados, m);
+        const conta = desp.filter(hdDaConta), fora = desp.filter(e => !hdDaConta(e));
+        const entrou = empr.filter(e => hdSinal(e) > 0), devol = empr.filter(e => hdSinal(e) < 0);
+        const ate = {}; (h.emprestimos || []).filter(e => (e.data || '').slice(0, 7) <= m).forEach(e => { ate[e.quem] = (ate[e.quem] || 0) + hdSinal(e) * Number(e.valor || 0); });
+        const cats = {}; conta.forEach(e => { const c = e.cat || 'Outros'; cats[c] = (cats[c] || 0) + Number(e.valor || 0); });
+        const tEnt = hdSoma(ent), tEmp = hdSoma(entrou), tDev = hdSoma(devol), tDes = hdSoma(conta), tGua = hdSoma(guar);
+        const doc = e => e.doc ? 'sim' : (e.noExtrato ? 'só no extrato' : 'falta');
+        const tab = (tit, cab, ls, tot) => ls.length ? `<h2>${exEsc(tit)}</h2><table><thead><tr>${cab.map((c, i) => `<th class="${i === cab.length - 1 ? 'd' : ''}">${exEsc(c)}</th>`).join('')}</tr></thead><tbody>
+            ${ls.map(l => `<tr>${l.map((v, i) => `<td class="${i === l.length - 1 ? 'd' : (/^\d\d\/\d\d\/\d{4}$/.test(v) ? 'n' : '')}">${i === l.length - 1 ? fmtM(v) : exEsc(v)}</td>`).join('')}</tr>`).join('')}
+            ${tot == null ? '' : `<tr class="t"><td colspan="${cab.length - 1}">Total</td><td class="d">${fmtM(tot)}</td></tr>`}</tbody></table>` : '';
+        const totais = [['Aluguéis e outras entradas', tEnt], ['Empréstimos recebidos', tEmp]].concat(Object.entries(cats).map(([c, v]) => ['Saída: ' + c, -v]))
+            .concat(tDev ? [['Empréstimos devolvidos', -tDev]] : [], tGua ? [['Aplicado nas caixinhas', -tGua]] : [], [['Movimento do mês', tEnt + tEmp - tDev - tDes - tGua]],
+                f.rendimento != null ? [['Rendimento da conta', f.rendimento]] : [], f.inicial != null ? [['Saldo no começo do mês', f.inicial]] : [], f.saldo != null ? [['Saldo da conta no fim do mês (extrato)', f.saldo]] : []);
+        const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Relatório da Holding</title><style>
+            @page{size:A4;margin:14mm} body{font:13px Arial,sans-serif;color:#1d2b38;margin:18px}
+            header{border-bottom:3px solid #d4af37;padding-bottom:8px;margin-bottom:10px} h1{font-size:20px;margin:0 0 4px;color:#1e3a52} header p{margin:2px 0}
+            h2{font-size:15px;color:#1e3a52;margin:20px 0 4px;break-after:avoid} table{width:100%;border-collapse:collapse}
+            th{background:#1e3a52;color:#fff;text-align:left;padding:5px 6px;font-size:12px} td{padding:5px 6px;border-bottom:1px solid #ddd;vertical-align:top;overflow-wrap:anywhere}
+            .d{text-align:right;white-space:nowrap} .n{white-space:nowrap} .t td{font-weight:bold;border-top:2px solid #1e3a52} tr{break-inside:avoid} thead{display:table-header-group} li{margin:4px 0}
+            *{-webkit-print-color-adjust:exact;print-color-adjust:exact} @media print{body{margin:0}}</style></head><body>
+            <header><h1>Relatório mensal: ${exEsc(hdNomeMes(m))}</h1><p><b>${exEsc(emp.nome)}</b></p><p>CNPJ ${exEsc(emp.cnpj)} · Banco: ${exEsc(emp.banco)}</p><p>Emitido em ${new Date().toLocaleDateString('pt-BR')}</p></header>
+            <h2>Resumo</h2><table><tbody>${totais.map(t => `<tr class="${/^(Movimento|Saldo da conta)/.test(t[0]) ? 't' : ''}"><td>${exEsc(t[0])}</td><td class="d">${fmtM(t[1])}</td></tr>`).join('')}</tbody></table>
+            ${tab('Aluguéis e outras entradas', ['Data', 'Descrição', 'Valor'], ent.map(e => [hdData(e.data), e.desc, e.valor]), tEnt)}
+            ${tab('Empréstimos recebidos', ['Data', 'Quem emprestou', 'Comprovante', 'Valor'], entrou.map(e => [hdData(e.data), e.quem, doc(e), e.valor]), tEmp)}
+            ${tab('Empréstimos devolvidos', ['Data', 'Para quem', 'Comprovante', 'Valor'], devol.map(e => [hdData(e.data), e.quem, doc(e), e.valor]), tDev)}
+            ${tab('Pagamentos feitos pela conta da Holding', ['Data', 'Descrição', 'Tipo', 'Comprovante', 'Valor'], conta.map(e => [hdData(e.data), e.desc, e.cat || 'Outros', doc(e), e.valor]), tDes)}
+            ${tab('Despesas da Holding pagas por outra pessoa', ['Data', 'Descrição', 'Quem pagou', 'Comprovante', 'Valor'], fora.map(e => [hdData(e.data), e.desc, e.quem, doc(e), e.valor]), hdSoma(fora))}
+            ${tab('Aplicado nas caixinhas', ['Data', 'Caixinha', 'Valor'], guar.map(e => [hdData(e.data), e.caixinha, e.valor]), tGua)}
+            ${tab('Empréstimos em aberto no fim do mês', ['A Holding deve para', 'Valor'], Object.entries(ate).filter(x => x[1]), Object.values(ate).reduce((a, b) => a + b, 0))}
+            ${(h.caixinhas || []).length && h.caixinhas.every(c => (c.em || '').slice(0, 7) === m) ? tab('Saldo das caixinhas', ['Caixinha', 'Visto em', 'Valor'], h.caixinhas.map(c => [c.nome, hdData(c.em), c.saldo]), h.caixinhas.reduce((a, c) => a + Number(c.saldo || 0), 0)) : ''}
+            ${(f.obs || []).length ? `<h2>Para o contador orientar</h2><ul>${f.obs.map(o => `<li>${exEsc(o)}</li>`).join('')}</ul>` : ''}</body></html>`;
+        const linhas = [].concat(ent.map(e => [hdData(e.data), 'Entrada', e.desc, '', e.valor]), entrou.map(e => [hdData(e.data), 'Empréstimo recebido', e.quem, doc(e), e.valor]),
+            devol.map(e => [hdData(e.data), 'Empréstimo devolvido', e.quem, doc(e), -e.valor]), conta.map(e => [hdData(e.data), e.cat || 'Outros', e.desc, doc(e), -e.valor]),
+            fora.map(e => [hdData(e.data), 'Pago por ' + e.quem + ' (fora da conta)', e.desc, doc(e), -e.valor]), guar.map(e => [hdData(e.data), 'Caixinha', e.caixinha, '', -e.valor]));
+        exMostrar({titulo: 'Relatório mensal da Holding', sub: [['Empresa', emp.nome], ['CNPJ', emp.cnpj], ['Mês', hdNomeMes(m)]], cab: ['Data', 'Tipo', 'Descrição', 'Comprovante', 'Valor (R$)'],
+            linhas, totais, lista: true, arquivo: 'relatorio-holding-' + m, html});
     }
 
     const hdPixChave = () => String(database.holding.empresa.cnpj || '').replace(/\D/g, '');
@@ -7842,7 +7962,7 @@
     async function hdSalvarDespesa() {
         if (!podeEditar('holding')) return;
         const v = id => document.getElementById(id).value.trim();
-        const novo = {desc: v('hd-g-desc'), data: v('hd-g-data'), valor: Number(v('hd-g-valor')) || 0, quem: v('hd-g-quem')};
+        const novo = {desc: v('hd-g-desc'), data: v('hd-g-data'), valor: Number(v('hd-g-valor')) || 0, quem: v('hd-g-quem'), cat: v('hd-g-cat')};
         if (!novo.desc || !novo.data || novo.valor <= 0) return alert('Preencha o que foi, a data e o valor.');
         const id = hdForm && hdForm.id, arq = document.getElementById('hd-g-arq').files[0];
         if (arq) { novo.doc = await hdSubir(arq); if (!novo.doc) return; }
