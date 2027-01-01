@@ -1525,6 +1525,29 @@
     let MINHAS = {};                  // {area: 'nada'|'ver'|'editar'}
     let _enviado = {};                // último conteúdo enviado, por área
     let _gravando = false, _agendado = null;
+    // 🛡️ TRAVA CONTRA PERDER DADOS (31/12/26, depois do apagão do Postou). Três regras:
+    // 1) só grava depois de ter LIDO o banco nesta abertura; 2) nunca troca lista cheia por
+    // lista quase vazia; 3) não grava por cima de quem salvou depois de eu abrir a página.
+    let _carregado = false;
+    let _versao = {};                 // atualizado_em de cada área, como eu li ou gravei
+    let _bloqueio = '';
+    function trava(motivo) {
+        _bloqueio = motivo; _carregado = false;
+        clearTimeout(_agendado); _agendado = null;
+        console.error('TRAVA:', motivo);
+        try { baixarBackupArquivo('nao_gravado_'); } catch (e) {}
+        statusBanco('🛡️ ' + motivo + ' Nada foi apagado no banco. Baixei uma cópia do que está nesta tela. Recarregue a página para continuar.', 'erro');
+    }
+    // Devolve o motivo se a gravação for esvaziar uma área.
+    function perigoDeEsvaziar(area, conteudo) {
+        const antes = _enviado[area];
+        if (!antes) return '';
+        const a = JSON.parse(antes), depois = JSON.stringify(conteudo) || '';
+        if (Array.isArray(a) && a.length >= 5 && (conteudo || []).length < a.length * 0.7)
+            return area + ' ia cair de ' + a.length + ' para ' + (conteudo || []).length + ' itens.';
+        if (antes.length > 3000 && depois.length < antes.length * 0.4) return area + ' ia perder mais da metade dos dados.';
+        return '';
+    }
 
     function souDono()      { return !!EU && EU.papel === 'dono'; }
     function podeVer(a)     { return souDono() || ['ver','editar'].includes(MINHAS[a]); }
@@ -1599,14 +1622,19 @@
     }
 
     async function lerAreas() {
-        const {data, error} = await sb.from('areas').select('area, conteudo');
+        const {data, error} = await sb.from('areas').select('area, conteudo, atualizado_em');
         if (error) { console.warn('não li as áreas', error); return null; }
         if (!data || !data.length) return null;
+        _versao = Object.fromEntries(data.map(r => [r.area, Date.parse(r.atualizado_em)]));
         return Object.fromEntries(data.map(r => [r.area, r.conteudo]));
     }
 
     async function gravarNoBanco(agora) {
         if (!sb || !EU) return;
+        if (!_carregado) {                           // ainda não li o banco: gravar agora apagaria dado bom
+            statusBanco(_bloqueio ? '🛡️ ' + _bloqueio + ' Recarregue a página.' : '⏳ Ainda buscando os dados. Nada foi gravado.', 'erro');
+            return;
+        }
         if (!agora) { clearTimeout(_agendado); _agendado = setTimeout(() => gravarNoBanco(true), 4000); return; }
         clearTimeout(_agendado);
         if (_gravando) { _agendado = setTimeout(() => gravarNoBanco(true), 2000); return; }
@@ -1622,13 +1650,18 @@
                          atualizado_por: (EU && EU.email) || ''});
         });
         if (!linhas.length) return;
+        for (const l of linhas) { const p = perigoDeEsvaziar(l.area, l.conteudo); if (p) { trava('Parei a gravação: ' + p); return; } }
 
         _gravando = true;
         statusBanco('Salvando...');
         try {
+            const agoraNoBanco = await sb.from('areas').select('area, atualizado_em').in('area', linhas.map(l => l.area));
+            if (agoraNoBanco.error) throw agoraNoBanco.error;
+            const outra = (agoraNoBanco.data || []).find(r => Date.parse(r.atualizado_em) !== _versao[r.area]);
+            if (outra) { trava('Outra tela salvou ' + outra.area + ' depois que você abriu esta.'); return; }
             const {error} = await sb.from('areas').upsert(linhas);
             if (error) throw error;
-            linhas.forEach(l => _enviado[l.area] = JSON.stringify(l.conteudo));
+            linhas.forEach(l => { _enviado[l.area] = JSON.stringify(l.conteudo); _versao[l.area] = Date.parse(l.atualizado_em); });
             statusBanco('✓ Salvo (' + linhas.map(l => l.area).join(', ') + ')', 'ok');
         } catch (e) {
             console.error('não gravei', e);
@@ -1648,27 +1681,22 @@
         if (!sb || !EU) return;
         statusBanco('Buscando seus dados...');
         const A = await lerAreas();
-        if (!A) {                                    // banco ainda vazio: subo o que tenho
-            if (pesoDosDados(database) > 0) { await gravarNoBanco(true); }
-            else statusBanco('');
+        if (!A) {                                    // não consegui ler (ou veio vazio): NUNCA mando nada por cima
+            _bloqueio = 'Não consegui buscar os dados no banco.';
+            statusBanco('🛡️ Não consegui buscar os dados no banco. Nada será gravado. Recarregue a página.', 'erro');
             return;
         }
         const doBanco = juntarAreas(A);
         // Se eu não posso ver uma área, ela vem vazia do banco — e isso é o certo,
         // NÃO é motivo para achar que o banco está desatualizado.
         const pesoR = pesoDosDados(doBanco), pesoL = pesoDosDados(database);
-        const tsR = Math.max(0, ...Object.keys(A).map(() => 0));
-        if (souDono() && pesoL > pesoR && pesoR >= 0) {
-            // só a dona pode ter mais coisa localmente do que no banco
-            if (A.holding) { database.holding = A.holding; displayHolding(); }   // a holding vale sempre a do banco
-            await gravarNoBanco(true);
-            statusBanco('✓ Seus dados foram para o banco', 'ok');
-            return;
-        }
+        // O banco SEMPRE vale. Se este navegador tinha mais coisa, baixo uma cópia antes de trocar.
+        if (souDono() && pesoL > pesoR) { try { baixarBackupArquivo('copia_deste_navegador_'); } catch (e) {} }
         database = doBanco;
         ensureDbProperties();
         migrarMultasPerdoadas();
         Object.entries(separarEmAreas()).forEach(([a, c]) => _enviado[a] = JSON.stringify(c));
+        _bloqueio = ''; _carregado = true;
         try { localStorage.setItem('jgpazotto_data', JSON.stringify(database)); } catch (e) {}
         marcarLocalAgora();
         aplicarPermissoesNaTela();
